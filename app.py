@@ -119,7 +119,7 @@ def _render_sidebar() -> tuple[str, bool]:
     with st.sidebar:
         st.title("ChatGPT Clone")
 
-        if st.button("New Chat", icon="➕", type="primary", width="stretch"):
+        if st.button("New Chat", icon="➕", type="secondary", width="stretch"):
             _switch_thread(str(uuid.uuid4()))
             st.rerun()
 
@@ -150,10 +150,13 @@ def _render_sidebar() -> tuple[str, bool]:
                 col_title, col_delete = st.columns([5, 1])
 
                 with col_title:
+                    thread_label = conv.title or "New Chat"
+                    if is_active:
+                        thread_label = f"▸ {thread_label}"
                     if st.button(
-                        conv.title or "New Chat",
+                        thread_label,
                         key=f"thread_{conv.thread_id}",
-                        type="primary" if is_active else "secondary",
+                        type="secondary",
                         width="stretch",
                     ):
                         _switch_thread(conv.thread_id)
@@ -193,12 +196,20 @@ def _index_uploaded_files(files: list[UploadedFile], thread_id: str) -> None:
             st.error(f"Could not index {safe_name}: {exc}")
 
 
+def _render_user_bubble(text: str) -> None:
+    """Render a right-aligned blue user bubble sized to the question length."""
+    max_line = max((len(line) for line in text.splitlines()), default=len(text))
+    box_width = min(560, max(72, max_line * 9 + 40))
+    with st.container(horizontal=True, horizontal_alignment="right"):
+        st.info(text, icon="", width=box_width)
+
+
 def _render_messages(thread_id: str) -> list:
-    """Render all persisted messages for the active thread with voice playback."""
+    """Render all persisted messages: user on right (blue), assistant full-width."""
     history = get_chat_history(thread_id)
 
     if not history:
-        st.info(
+        st.caption(
             "Ask anything below, attach documents (PDF, DOCX, TXT, MD, PY, CSV), "
             "or click the microphone icon to send a voice message."
         )
@@ -206,29 +217,31 @@ def _render_messages(thread_id: str) -> list:
 
     for idx, msg in enumerate(history):
         msg_key = f"{thread_id}_{msg.id or idx}"
-        with st.chat_message(msg.role):
-            st.markdown(msg.content)
+        if msg.role == "user":
+            _render_user_bubble(msg.content)
+            continue
 
-            if msg.role == "assistant":
-                cached_audio = st.session_state.tts_cache.get(msg_key)
-                if cached_audio is not None:
-                    should_autoplay = st.session_state.autoplay_key == msg_key
-                    st.audio(
-                        cached_audio,
-                        format="audio/mp3",
-                        autoplay=should_autoplay,
-                    )
-                    if should_autoplay:
-                        st.session_state.autoplay_key = None
-                elif st.button("🔊 Listen", key=f"listen_{msg_key}"):
-                    try:
-                        audio_bytes = _synthesize_speech(msg.content)
-                        if audio_bytes:
-                            st.session_state.tts_cache[msg_key] = audio_bytes
-                            st.session_state.autoplay_key = msg_key
-                            st.rerun()
-                    except Exception as exc:
-                        st.warning(f"Voice playback unavailable: {exc}")
+        st.markdown(msg.content)
+
+        cached_audio = st.session_state.tts_cache.get(msg_key)
+        if cached_audio is not None:
+            should_autoplay = st.session_state.autoplay_key == msg_key
+            st.audio(
+                cached_audio,
+                format="audio/mp3",
+                autoplay=should_autoplay,
+            )
+            if should_autoplay:
+                st.session_state.autoplay_key = None
+        elif st.button("🔊 Listen", key=f"listen_{msg_key}"):
+            try:
+                audio_bytes = _synthesize_speech(msg.content)
+                if audio_bytes:
+                    st.session_state.tts_cache[msg_key] = audio_bytes
+                    st.session_state.autoplay_key = msg_key
+                    st.rerun()
+            except Exception as exc:
+                st.warning(f"Voice playback unavailable: {exc}")
 
     return history
 
@@ -316,29 +329,27 @@ def main() -> None:
             st.rerun()
         return
 
-    with st.chat_message("user"):
-        st.markdown(user_message)
+    _render_user_bubble(user_message)
 
     create_or_update_conversation(thread_id, first_message=user_message)
     save_chat_message(thread_id, "user", user_message)
     set_current_thread_id(thread_id)
 
-    with st.chat_message("assistant"):
-        agent = get_agent(selected_model)
-        config: RunnableConfig = {
-            "configurable": {"thread_id": thread_id},
-            "run_name": "chatgpt_clone_chat",
-            "tags": [f"model:{selected_model}", "streamlit"],
-            "metadata": {
-                "thread_id": thread_id,
-                "model": selected_model,
-            },
-        }
-        streamed = st.write_stream(
-            _stream_agent_reply(agent, user_message, config),
-            cursor="▌",
-        )
-        reply = streamed if isinstance(streamed, str) else "".join(map(str, streamed))
+    agent = get_agent(selected_model)
+    config: RunnableConfig = {
+        "configurable": {"thread_id": thread_id},
+        "run_name": "chatgpt_clone_chat",
+        "tags": [f"model:{selected_model}", "streamlit"],
+        "metadata": {
+            "thread_id": thread_id,
+            "model": selected_model,
+        },
+    }
+    streamed = st.write_stream(
+        _stream_agent_reply(agent, user_message, config),
+        cursor="▌",
+    )
+    reply = streamed if isinstance(streamed, str) else "".join(map(str, streamed))
 
     save_chat_message(thread_id, "assistant", reply)
 
