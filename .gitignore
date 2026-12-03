@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local app data and OS files
+data/
+uploads/
+chroma_db/
+chromadb/
+.DS_Store

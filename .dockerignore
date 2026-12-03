@@ -1,0 +1,15 @@
+.git/
+.gitignore
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.DS_Store
+data/
+uploads/
+chroma_db/
+chromadb/
+deploy/
+*.md
+pyrefly.toml

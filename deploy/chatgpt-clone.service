@@ -1,0 +1,15 @@
+[Unit]
+Description=ChatGPT Clone Streamlit App
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/ChatGPT-Clone
+EnvironmentFile=/home/ubuntu/ChatGPT-Clone/.env
+ExecStart=/home/ubuntu/ChatGPT-Clone/.venv/bin/streamlit run app.py --server.address 127.0.0.1 --server.port 8501 --server.headless true
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

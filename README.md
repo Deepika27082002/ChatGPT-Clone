@@ -26,6 +26,11 @@ ChatGPT-Clone/
 ├── rag.py              # File parsing (PDF/DOCX/text) and Chroma vector store
 ├── database.py         # SQLAlchemy models and CRUD helpers for threads, chats, and memory
 ├── requirements.txt    # Python dependencies
+├── Dockerfile          # Container image for AWS ECR / App Runner
+├── .dockerignore       # Files excluded from Docker builds
+├── .env.example        # Environment variable template
+├── AWS_DEPLOY.md       # Step-by-step AWS (ECR/App Runner & EC2) deploy guide
+├── deploy/             # EC2 setup script, systemd unit, and Nginx config
 └── .env                # API keys and LangSmith configuration (not committed)
 ```
 
@@ -81,3 +86,7 @@ streamlit run app.py
 ```
 
 Once it starts, open the local URL shown in your terminal (usually `http://localhost:8501`).
+
+## Deploy on AWS
+
+See [AWS_DEPLOY.md](AWS_DEPLOY.md) for instructions on deploying with either **Docker + Amazon ECR + AWS App Runner** or **Amazon EC2 (Ubuntu + systemd + Nginx)**.
